@@ -6,6 +6,7 @@ import {
   Lock,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -154,6 +155,15 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5">
           {tab === 'lobby' && (
             <div className="space-y-3">
+              <div
+                className="flex items-center gap-2 rounded-xl border border-amber-400/30 px-3 py-2 text-[11.5px] font-semibold text-amber-300"
+                style={{ background: 'color-mix(in srgb, var(--casino-gold) 10%, var(--casino-surface-elevated))' }}
+              >
+                <ShieldCheck size={14} className="shrink-0" />
+                <span>
+                  Fair Play: Mọi phòng Online tự động tắt AI Coach &amp; gợi ý GTO để đảm bảo công bằng giữa người chơi (Bot chỉ lấp ghế trống).
+                </span>
+              </div>
               <div className="flex items-center justify-between text-[12px] text-[var(--casino-text-secondary)]">
                 <span>Chọn phòng bất kỳ — ghế trống có Bot AI tự động ngồi cùng để bạn đánh ngay!</span>
                 <button

@@ -16,6 +16,7 @@ import {
   Percent,
   PlusCircle,
   Settings,
+  ShieldCheck,
   Spade,
   Sun,
   User,
@@ -41,6 +42,7 @@ interface TopStatusBarProps {
   config: GameConfig;
   user: UserProfile | null;
   room: RoomSummary | null;
+  aiSupportEnabled: boolean;
   heroChips: number;
   netChips: number;
   isSidebarVisible: boolean;
@@ -73,6 +75,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
   config,
   user,
   room,
+  aiSupportEnabled,
   heroChips,
   netChips,
   isSidebarVisible,
@@ -233,20 +236,31 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
             )}
           </div>
 
-          {/* Live Room Code + Copy Invite Pill */}
+          {/* Live Room Code + Copy Invite Pill + Fair-Play Badge */}
           {room && (
-            <button
-              onClick={copyInviteLink}
-              className="hidden sm:flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1 text-[10.5px] font-bold text-emerald-400 transition hover:bg-emerald-500/20"
-              title="Copy link mời bạn bè vào bàn này"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-mono-num">#{room.code}</span>
-              <span className="text-[10px] opacity-80">
-                ({room.humanCount}👤+{room.botCount}🤖)
-              </span>
-              {copiedInvite ? <Check size={11} /> : <Copy size={11} />}
-            </button>
+            <div className="hidden sm:flex items-center gap-1.5">
+              <button
+                onClick={copyInviteLink}
+                className="flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1 text-[10.5px] font-bold text-emerald-400 transition hover:bg-emerald-500/20"
+                title="Copy link mời bạn bè vào bàn này"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-mono-num">#{room.code}</span>
+                <span className="text-[10px] opacity-80">
+                  ({room.humanCount}👤+{room.botCount}🤖)
+                </span>
+                {copiedInvite ? <Check size={11} /> : <Copy size={11} />}
+              </button>
+              {!room.aiSupportEnabled && (
+                <span
+                  className="hidden md:flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/12 px-2 py-1 text-[10px] font-bold text-amber-300"
+                  title="Chế độ Online Fair-Play: đã tắt hoàn toàn AI Coach & gợi ý GTO"
+                >
+                  <ShieldCheck size={11} />
+                  <span>Fair Play · Không AI</span>
+                </span>
+              )}
+            </div>
           )}
         </>
       )}
@@ -356,7 +370,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
                   ['C', 'Check / Call (Theo)'],
                   ['R', 'Bet / Raise theo Slider'],
                   ['A', 'All-in (Tất tay)'],
-                  ['G', 'Làm theo AI Coach'],
+                  ...(aiSupportEnabled ? [['G', 'Làm theo AI Coach']] : []),
                   ['1 – 5', 'Chọn nhanh mức Bet'],
                   ['Space', 'Ván tiếp theo / Tua nhanh'],
                 ].map(([k, d]) => (
@@ -431,20 +445,22 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
               </button>
             ))}
             <div className="my-1 border-t border-[var(--casino-border)]" />
-            <button
-              onClick={() => {
-                onToggleCoachMode();
-                setOpenMenu('none');
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] hover:bg-[var(--casino-surface-elevated)]"
-            >
-              <GraduationCap size={13} />
-              <span>
-                {config.coachMode === 'guidedLive'
-                  ? 'Chuyển sang Chế độ Thi đấu'
-                  : 'Bật Hướng dẫn AI Coach'}
-              </span>
-            </button>
+            {aiSupportEnabled && (
+              <button
+                onClick={() => {
+                  onToggleCoachMode();
+                  setOpenMenu('none');
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] hover:bg-[var(--casino-surface-elevated)]"
+              >
+                <GraduationCap size={13} />
+                <span>
+                  {config.coachMode === 'guidedLive'
+                    ? 'Chuyển sang Chế độ Thi đấu'
+                    : 'Bật Hướng dẫn AI Coach'}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => {
                 onRebuy();
@@ -476,7 +492,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
           style={{
             color: isSidebarVisible ? 'var(--casino-gold)' : 'var(--casino-text-secondary)',
           }}
-          title="Ẩn/hiện thanh AI Coach"
+          title={aiSupportEnabled ? 'Ẩn/hiện thanh AI Coach' : 'Ẩn/hiện Lịch sử & Sổ cái bàn'}
         >
           <PanelRight size={13} />
         </button>

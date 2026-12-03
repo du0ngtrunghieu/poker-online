@@ -29,6 +29,7 @@ import { gradeBadgeText, gradeColor } from '../theme/casinoTheme';
 interface ActionBarProps {
   state: GameState;
   config: GameConfig;
+  aiSupportEnabled: boolean;
   viewerSeatIndex: number | null;
   legalActions: LegalActions | null;
   projectedLegalActions: LegalActions | null;
@@ -83,6 +84,7 @@ export function computeQuickBetPresets(
 export const ActionBar: React.FC<ActionBarProps> = ({
   state,
   config,
+  aiSupportEnabled,
   viewerSeatIndex,
   legalActions,
   projectedLegalActions,
@@ -132,7 +134,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
     }
   }, [legalActions, canIncrease, presets, raiseAmount, onChangeRaiseAmount]);
 
-  const showHints = config.coachMode === 'guidedLive' || examHintRevealed;
+  const showHints = aiSupportEnabled && (config.coachMode === 'guidedLive' || examHintRevealed);
   const recAction = showHints ? liveAdvice?.recommendedAction ?? null : null;
 
   const heroChips = localPlayer?.chips ?? 0;
@@ -179,9 +181,9 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         borderTop: '1px solid var(--casino-border)',
       }}
     >
-      {/* Instant Post-Action GTO Decision Grade Banner */}
+      {/* Instant Post-Action GTO Decision Grade Banner (Solo Practice only) */}
       <AnimatePresence>
-        {lastDecisionGrade && (
+        {aiSupportEnabled && lastDecisionGrade && (
           <motion.div
             key={lastDecisionGrade.id}
             initial={{ y: 8, opacity: 0 }}
@@ -220,7 +222,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {hasLatestHand && (
+            {aiSupportEnabled && hasLatestHand && (
               <button
                 onClick={onOpenLatestReview}
                 className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition active:scale-95"
@@ -551,14 +553,18 @@ export const ActionBar: React.FC<ActionBarProps> = ({
                   </div>
                 )}
 
-              <div className="flex-1" />
+              {aiSupportEnabled && (
+                <>
+                  <div className="flex-1" />
 
-              <PreActionPill
-                title="✨ Theo AI tự động"
-                selected={pendingPreAction?.kind === 'followAI'}
-                accent="var(--casino-emerald)"
-                onClick={() => onTogglePreAction({ kind: 'followAI' })}
-              />
+                  <PreActionPill
+                    title="✨ Theo AI tự động"
+                    selected={pendingPreAction?.kind === 'followAI'}
+                    accent="var(--casino-emerald)"
+                    onClick={() => onTogglePreAction({ kind: 'followAI' })}
+                  />
+                </>
+              )}
             </div>
           )}
         </div>

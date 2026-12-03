@@ -187,7 +187,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             <div className="min-w-[240px] flex-1">
               <div className="text-[17px] font-extrabold">Bàn Đấu Cash Game Online &amp; Luyện Tập</div>
               <p className="text-[12px] text-[var(--casino-text-secondary)]">
-                Vào sảnh ghép bàn trực tiếp với người chơi khác — thiếu người tự động fill Bot Pro AI thông minh (gài bẫy, slowplay, bluff).
+                Chế độ Online công bằng (Fair-Play): tắt hoàn toàn AI hỗ trợ, chỉ tự động fill Bot vào ghế trống khi ít người. Chọn Luyện Solo nếu muốn mở AI Coach 5 bước.
               </p>
             </div>
 
@@ -252,24 +252,45 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               </select>
             </div>
 
-            <button
-              onClick={() =>
-                onQuickPlay({
-                  tableSize: quickTableSize,
-                  drillMode: quickDrillMode,
-                  botThinkingMode: quickBotThinking,
-                  soloPractice: quickDrillMode !== 'standardCash',
-                })
-              }
-              className="flex items-center gap-1.5 rounded-[10px] px-4 py-2.5 text-[13px] font-bold transition active:scale-95"
-              style={{
-                background: 'var(--casino-text)',
-                color: 'var(--casino-bg)',
-              }}
-            >
-              <Spade size={14} fill="currentColor" />
-              <span>Vào Bàn Chơi Ngay</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() =>
+                  onQuickPlay({
+                    tableSize: quickTableSize,
+                    drillMode: 'standardCash',
+                    botThinkingMode: quickBotThinking,
+                    soloPractice: false,
+                  })
+                }
+                className="flex items-center gap-1.5 rounded-[10px] px-4 py-2.5 text-[13px] font-bold text-black transition active:scale-95"
+                style={{
+                  background: 'var(--casino-emerald)',
+                }}
+              >
+                <Spade size={14} fill="currentColor" />
+                <span>Vào Bàn Online (Không AI)</span>
+              </button>
+
+              <button
+                onClick={() =>
+                  onQuickPlay({
+                    tableSize: quickTableSize,
+                    drillMode: quickDrillMode,
+                    botThinkingMode: quickBotThinking,
+                    soloPractice: true,
+                  })
+                }
+                className="flex items-center gap-1.5 rounded-[10px] px-3.5 py-2.5 text-[12.5px] font-bold transition active:scale-95"
+                style={{
+                  background: 'var(--casino-gold-soft)',
+                  color: 'var(--casino-gold)',
+                  border: '1px solid color-mix(in srgb, var(--casino-gold) 55%, transparent)',
+                }}
+              >
+                <Sparkles size={14} />
+                <span>Luyện Solo (Có AI Coach)</span>
+              </button>
+            </div>
           </div>
 
           {/* Live Online Rooms Quick Strip */}

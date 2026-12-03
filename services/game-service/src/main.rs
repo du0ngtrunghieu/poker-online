@@ -137,6 +137,7 @@ fn seed_featured_rooms(state: &GameAppState) {
                 host_user_id: None,
                 host_name: "Casino Host".into(),
                 pin: None,
+                is_solo_practice: false,
                 table_size,
                 auto_fill_bots: true,
                 drill_mode: DrillMode::StandardCash,
@@ -177,7 +178,9 @@ async fn list_rooms(State(state): State<Arc<GameAppState>>) -> Response {
         let (rtx, rrx) = oneshot::channel();
         if tx.send(RoomCommand::GetSummary { reply: rtx }).is_ok() {
             if let Ok(Ok(sum)) = tokio::time::timeout(Duration::from_millis(500), rrx).await {
-                summaries.push(sum);
+                if !sum.is_solo_practice {
+                    summaries.push(sum);
+                }
             }
         }
     }
@@ -238,6 +241,7 @@ async fn create_room(
             host_user_id,
             host_name,
             pin: req.pin,
+            is_solo_practice: false,
             table_size: req.table_size,
             auto_fill_bots: req.auto_fill_bots,
             drill_mode: req.drill_mode,
@@ -277,6 +281,7 @@ async fn quick_join(
             if tx.send(RoomCommand::GetSummary { reply: rtx }).is_ok() {
                 if let Ok(Ok(sum)) = tokio::time::timeout(Duration::from_millis(300), rrx).await {
                     if !sum.is_private
+                        && !sum.is_solo_practice
                         && sum.table_size == req.table_size
                         && sum.human_count < sum.table_size.count()
                     {
@@ -321,6 +326,7 @@ async fn quick_join(
             host_user_id,
             host_name,
             pin: None,
+            is_solo_practice: req.solo_practice,
             table_size: req.table_size,
             auto_fill_bots: true,
             drill_mode: req.drill_mode,

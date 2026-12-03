@@ -58,6 +58,7 @@ const RFI_POSITIONS: Record<'8' | '9' | '10', Position[]> = {
 interface AICoachSidebarProps {
   state: GameState;
   config: GameConfig;
+  aiSupportEnabled: boolean;
   stats: SessionStats;
   handHistory: HandRecord[];
   viewerSeatIndex: number | null;
@@ -77,6 +78,7 @@ interface AICoachSidebarProps {
 export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
   state,
   config,
+  aiSupportEnabled,
   stats,
   handHistory,
   viewerSeatIndex,
@@ -112,8 +114,13 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
     setDeepInsight(null);
   }, [state.handNumber, state.street]);
 
+  const effectiveTab: SidebarTab =
+    !aiSupportEnabled && (selectedTab === 'coach' || selectedTab === 'range')
+      ? 'history'
+      : selectedTab;
+
   useEffect(() => {
-    if (selectedTab !== 'range') return;
+    if (!aiSupportEnabled || effectiveTab !== 'range') return;
     let cancelled = false;
     api
       .getRange(rangePos, config.tableSize)
@@ -124,7 +131,7 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedTab, rangePos, config.tableSize]);
+  }, [aiSupportEnabled, effectiveTab, rangePos, config.tableSize]);
 
   const localPlayer =
     viewerSeatIndex !== null
@@ -190,12 +197,17 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
     }
   };
 
-  const tabs: Array<{ id: SidebarTab; title: string; icon: React.ReactNode }> = [
-    { id: 'coach', title: l10n.tabCoach, icon: <Brain size={12} /> },
-    { id: 'range', title: l10n.tabRange, icon: <Grid3X3 size={12} /> },
-    { id: 'history', title: l10n.tabHistory, icon: <Clock size={12} /> },
-    { id: 'ledger', title: l10n.tabLedger, icon: <Wallet size={12} /> },
-  ];
+  const tabs: Array<{ id: SidebarTab; title: string; icon: React.ReactNode }> = aiSupportEnabled
+    ? [
+        { id: 'coach', title: l10n.tabCoach, icon: <Brain size={12} /> },
+        { id: 'range', title: l10n.tabRange, icon: <Grid3X3 size={12} /> },
+        { id: 'history', title: l10n.tabHistory, icon: <Clock size={12} /> },
+        { id: 'ledger', title: l10n.tabLedger, icon: <Wallet size={12} /> },
+      ]
+    : [
+        { id: 'history', title: l10n.tabHistory, icon: <Clock size={12} /> },
+        { id: 'ledger', title: l10n.tabLedger, icon: <Wallet size={12} /> },
+      ];
 
   const actionAccent = (action: PlayerAction) => {
     switch (action.type) {
@@ -245,9 +257,12 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
       }}
     >
       {/* Segmented Sidebar Tabs */}
-      <div className="grid grid-cols-4 gap-1 p-1.5" style={{ borderBottom: '1px solid var(--casino-border)' }}>
+      <div
+        className={`grid ${aiSupportEnabled ? 'grid-cols-4' : 'grid-cols-2'} gap-1 p-1.5`}
+        style={{ borderBottom: '1px solid var(--casino-border)' }}
+      >
         {tabs.map((tab) => {
-          const active = selectedTab === tab.id;
+          const active = effectiveTab === tab.id;
           return (
             <button
               key={tab.id}
@@ -269,8 +284,22 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
         })}
       </div>
 
+      {/* Fair-Play Notice in Online Mode */}
+      {!aiSupportEnabled && (
+        <div
+          className="flex items-center gap-2 px-3 py-2 text-[11px] font-semibold text-amber-300"
+          style={{
+            background: 'color-mix(in srgb, var(--casino-gold) 10%, var(--casino-surface-elevated))',
+            borderBottom: '1px solid var(--casino-border)',
+          }}
+        >
+          <ShieldCheck size={14} className="shrink-0 text-amber-300" />
+          <span>Chế độ Online Fair-Play — Đã tắt AI Coach &amp; GTO Range</span>
+        </div>
+      )}
+
       {/* Tab Body */}
-      {selectedTab === 'coach' && (
+      {aiSupportEnabled && effectiveTab === 'coach' && (
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Status bar */}
           <div
@@ -599,7 +628,7 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
       )}
 
       {/* TAB 2: 13x13 Preflop Range Matrix */}
-      {selectedTab === 'range' && (
+      {aiSupportEnabled && effectiveTab === 'range' && (
         <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
           <div className="text-[13px] font-bold text-[var(--casino-gold)]">
             Bảng Range Preflop — Bàn {config.tableSize} người
@@ -684,7 +713,7 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
       )}
 
       {/* TAB 3: Hand History */}
-      {selectedTab === 'history' && (
+      {effectiveTab === 'history' && (
         <div className="flex-1 space-y-2 overflow-y-auto p-3">
           {handHistory.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
@@ -760,24 +789,26 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
 
                   {expanded && (
                     <div className="mt-2 space-y-2 border-t border-[var(--casino-border)] pt-2">
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={() => onOpenHandReview(rec.id)}
-                          className="flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-bold text-black"
-                          style={{ background: 'var(--casino-gold)' }}
-                        >
-                          <FileSearch size={11} /> AI Review chi tiết
-                        </button>
-                        <button
-                          onClick={async () => {
-                            const rep = await api.reviewHand(rec);
-                            onLaunchScenario(rep.replayScenario);
-                          }}
-                          className="flex items-center gap-1 rounded-md border border-[var(--casino-border)] px-2 py-1 text-[10.5px] font-semibold"
-                        >
-                          <RotateCcw size={11} /> Luyện lại
-                        </button>
-                      </div>
+                      {aiSupportEnabled && (
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => onOpenHandReview(rec.id)}
+                            className="flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-bold text-black"
+                            style={{ background: 'var(--casino-gold)' }}
+                          >
+                            <FileSearch size={11} /> AI Review chi tiết
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const rep = await api.reviewHand(rec);
+                              onLaunchScenario(rep.replayScenario);
+                            }}
+                            className="flex items-center gap-1 rounded-md border border-[var(--casino-border)] px-2 py-1 text-[10.5px] font-semibold"
+                          >
+                            <RotateCcw size={11} /> Luyện lại
+                          </button>
+                        </div>
+                      )}
                       <div className="text-[11px] font-semibold text-[var(--casino-gold)]">
                         {rec.summaryInsight}
                       </div>
@@ -808,7 +839,7 @@ export const AICoachSidebar: React.FC<AICoachSidebarProps> = ({
       )}
 
       {/* TAB 4: Session Ledger & Bankroll Curve */}
-      {selectedTab === 'ledger' && (
+      {effectiveTab === 'ledger' && (
         <div className="flex-1 space-y-3 overflow-y-auto p-3">
           <div className="grid grid-cols-3 gap-2">
             <KpiCard

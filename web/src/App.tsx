@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Target, X } from 'lucide-react';
+import { ShieldCheck, Target, X } from 'lucide-react';
 import type {
   ActionSpotlight,
   AppWorkspace,
@@ -195,6 +195,12 @@ export function App() {
             setActiveRoom(msg.room);
             setViewerSeatIndex(msg.seatIndex);
             setChatMessages(msg.chat);
+            if (!msg.room.aiSupportEnabled) {
+              setLiveAdvice(null);
+              setLastDecisionGrade(null);
+              setPendingPreAction((cur) => (cur?.kind === 'followAI' ? null : cur));
+              setSidebarTab((cur) => (cur === 'coach' || cur === 'range' ? 'history' : cur));
+            }
             setWorkspace('table');
             window.history.replaceState(null, '', `/?room=${msg.room.code}`);
           } else if (msg.type === 'error') {
@@ -212,8 +218,16 @@ export function App() {
             setTurnDeadlineMs(msg.turnDeadlineMs);
             setTurnTotalMs(msg.turnTotalMs);
             setAutoNextHandMs(msg.autoNextHandMs);
-            setLiveAdvice(msg.liveAdvice);
-            setIsPreviewAdvice(msg.isPreviewAdvice);
+            if (msg.room.aiSupportEnabled) {
+              setLiveAdvice(msg.liveAdvice);
+              setIsPreviewAdvice(msg.isPreviewAdvice);
+            } else {
+              setLiveAdvice(null);
+              setIsPreviewAdvice(false);
+              setLastDecisionGrade(null);
+              setPendingPreAction((cur) => (cur?.kind === 'followAI' ? null : cur));
+              setSidebarTab((cur) => (cur === 'coach' || cur === 'range' ? 'history' : cur));
+            }
             setActiveScenario(msg.activeScenario);
             setPendingJoinNextHand(msg.pendingJoinNextHand);
             setIsFastForwarding(msg.isFastForwarding);
@@ -297,6 +311,11 @@ export function App() {
     };
   }, [connectToRoom, refreshRooms, refreshUserData]);
 
+  const aiSupportEnabled = activeRoom ? activeRoom.aiSupportEnabled : true;
+  const isSeatedOnline = Boolean(
+    activeRoom && !activeRoom.aiSupportEnabled && viewerSeatIndex !== null
+  );
+
   // Execute armed Pre-Action immediately when Hero's turn arrives
   useEffect(() => {
     if (!pendingPreAction || !gameState || !legalActions) return;
@@ -322,10 +341,10 @@ export function App() {
           ? { type: 'bet', amount: clamped }
           : { type: 'raise', amount: clamped },
       });
-    } else if (armed.kind === 'followAI' && liveAdvice) {
+    } else if (armed.kind === 'followAI' && aiSupportEnabled && liveAdvice) {
       sendWs({ type: 'action', action: liveAdvice.recommendedAction });
     }
-  }, [pendingPreAction, gameState, legalActions, viewerSeatIndex, liveAdvice, sendWs]);
+  }, [pendingPreAction, gameState, legalActions, viewerSeatIndex, aiSupportEnabled, liveAdvice, sendWs]);
 
   // Keyboard shortcuts (exact macOS parity: F, C, R, A, G, 1-5, Space)
   useEffect(() => {
@@ -362,7 +381,7 @@ export function App() {
         });
       } else if (key === 'a' && (legalActions.canBet || legalActions.canRaise)) {
         sendWs({ type: 'action', action: { type: 'allIn' } });
-      } else if (key === 'g' && liveAdvice) {
+      } else if (key === 'g' && aiSupportEnabled && liveAdvice) {
         sendWs({ type: 'action', action: liveAdvice.recommendedAction });
       } else if (['1', '2', '3', '4', '5'].includes(key)) {
         const presets = computeQuickBetPresets(gameState, legalActions);
@@ -372,7 +391,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [workspace, showMultiplayer, showSettings, showAuth, gameState, viewerSeatIndex, legalActions, raiseAmount, liveAdvice, sendWs]);
+  }, [workspace, showMultiplayer, showSettings, showAuth, gameState, viewerSeatIndex, legalActions, raiseAmount, aiSupportEnabled, liveAdvice, sendWs]);
 
   const updateConfig = useCallback(
     (next: GameConfig, syncRoom = true) => {
@@ -414,7 +433,7 @@ export function App() {
   };
 
   const handleLaunchScenario = async (scenario: CustomTrainingScenario) => {
-    if (!activeRoom || wsRef.current?.readyState !== WebSocket.OPEN) {
+    if (!activeRoom || !activeRoom.aiSupportEnabled || wsRef.current?.readyState !== WebSocket.OPEN) {
       const room = await api.quickJoin({
         tableSize: config.tableSize,
         drillMode: 'standardCash',
@@ -459,6 +478,7 @@ export function App() {
         config={config}
         user={user}
         room={activeRoom}
+        aiSupportEnabled={aiSupportEnabled}
         heroChips={heroChips}
         netChips={netChips}
         isSidebarVisible={isSidebarVisible}
@@ -576,6 +596,7 @@ export function App() {
               <ActionBar
                 state={gameState}
                 config={config}
+                aiSupportEnabled={aiSupportEnabled}
                 viewerSeatIndex={viewerSeatIndex}
                 legalActions={legalActions}
                 projectedLegalActions={projectedLegalActions}
@@ -613,6 +634,7 @@ export function App() {
               <AICoachSidebar
                 state={gameState}
                 config={config}
+                aiSupportEnabled={aiSupportEnabled}
                 stats={stats}
                 handHistory={handHistory}
                 viewerSeatIndex={viewerSeatIndex}
@@ -659,7 +681,50 @@ export function App() {
           />
         )}
 
-        {workspace === 'equity' && <EquityCalculator config={config} />}
+        {workspace === 'equity' &&
+          (isSeatedOnline ? (
+            <div className="flex h-full items-center justify-center p-6">
+              <div className="max-w-[480px] space-y-4 rounded-2xl border border-amber-400/35 bg-[var(--casino-surface)] p-6 text-center shadow-2xl">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-amber-300">
+                  <ShieldCheck size={24} />
+                </div>
+                <div className="text-[17px] font-extrabold text-[var(--casino-gold)]">
+                  Đang ngồi bàn Online Fair-Play
+                </div>
+                <p className="text-[12.5px] leading-relaxed text-[var(--casino-text-secondary)]">
+                  Công cụ tính Equity &amp; AI Coach tạm khóa trong lúc bạn đang ngồi bàn Online{' '}
+                  <strong className="font-mono-num text-[var(--casino-text)]">
+                    #{activeRoom?.code}
+                  </strong>{' '}
+                  để đảm bảo công bằng tuyệt đối giữa người chơi.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    onClick={() => setWorkspace('table')}
+                    className="rounded-xl px-4 py-2 text-[12.5px] font-extrabold text-black active:scale-95"
+                    style={{ background: 'var(--casino-emerald)' }}
+                  >
+                    Quay lại bàn Online
+                  </button>
+                  <button
+                    onClick={() =>
+                      void handleQuickPlay({
+                        tableSize: config.tableSize,
+                        drillMode: config.drillMode,
+                        botThinkingMode: config.botThinkingMode,
+                        soloPractice: true,
+                      })
+                    }
+                    className="rounded-xl border border-[var(--casino-gold)]/55 bg-[var(--casino-gold-soft)] px-4 py-2 text-[12.5px] font-bold text-[var(--casino-gold)] active:scale-95"
+                  >
+                    Mở bàn Luyện Solo (Có AI)
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <EquityCalculator config={config} />
+          ))}
 
         {workspace === 'review' && (
           <HandReview

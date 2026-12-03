@@ -184,6 +184,14 @@ async function main() {
     }
   }
   assert(stateA && stateA.state.handNumber >= 1, 'Hand did not auto-start for Player A');
+  assert(
+    stateA.room.aiSupportEnabled === false && stateA.room.isSoloPractice === false,
+    `Online room must disable AI support, got ${JSON.stringify(stateA.room)}`
+  );
+  assert(
+    stateA.liveAdvice === null,
+    `ANTI-RTA BREACH: online room leaked liveAdvice=${JSON.stringify(stateA.liveAdvice)}`
+  );
   assert(stateA.room.humanCount === 1 && stateA.room.botCount === 8, `Expected 1 human + 8 bots, got ${JSON.stringify(stateA.room)}`);
 
   // Verify strict anti-cheat hole card masking for Player A
@@ -220,6 +228,8 @@ async function main() {
     const next = await clientA.nextMsg(8000);
     if (next.type === 'stateUpdate') {
       latestA = next;
+      // Continuous anti-RTA assertion: online room must NEVER send liveAdvice!
+      assert(next.liveAdvice === null, 'ANTI-RTA BREACH: liveAdvice leaked mid-hand in Online room!');
       // Continuous anti-cheat masking assertion on every single frame!
       if (!next.state.isHandFinished) {
         for (const p of next.state.players) {
@@ -279,6 +289,53 @@ async function main() {
     `Hand history not persisted: ${handsRes.text}`
   );
   console.log(`✓ 8. SQLite ledger persistence verified (${handsRes.json.length} saved hand record)`);
+
+  // 9. Verify Solo Practice keeps AI Coach enabled, is hidden from online lobby, and blocks 2nd humans
+  const soloRes = await req('/api/rooms/quick-join', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${guestA.json.token}` },
+    body: JSON.stringify({
+      tableSize: '9',
+      drillMode: 'standardCash',
+      botThinkingMode: 'fastHeuristic',
+      soloPractice: true,
+    }),
+  });
+  assert(
+    soloRes.status === 200 && soloRes.json?.isSoloPractice === true && soloRes.json?.aiSupportEnabled === true,
+    `Solo practice quick-join failed: ${soloRes.text}`
+  );
+  const soloCode = soloRes.json.code;
+
+  const lobbyList = await req('/api/rooms');
+  assert(
+    lobbyList.status === 200 && !lobbyList.json.some((r) => r.code === soloCode),
+    `Solo practice room #${soloCode} must NOT be listed in public Online lobby!`
+  );
+
+  const soloOwnerWs = await connectWs(soloCode, guestA.json.token);
+  const soloJoined = await soloOwnerWs.nextMsg(5000);
+  assert(soloJoined.type === 'joined' && soloJoined.room.aiSupportEnabled === true, 'Solo owner failed to join');
+  let soloState = null;
+  for (let i = 0; i < 6; i++) {
+    const m = await soloOwnerWs.nextMsg(5000);
+    if (m.type === 'stateUpdate') {
+      soloState = m;
+      break;
+    }
+  }
+  assert(soloState && soloState.liveAdvice !== null, 'Solo practice must provide AI Coach liveAdvice');
+
+  // Player B trying to join Player A's Solo Practice room must be rejected!
+  const intruderWs = await connectWs(soloCode, reg.json.token);
+  const intruderMsg = await intruderWs.nextMsg(4000);
+  assert(
+    intruderMsg.type === 'error',
+    `Solo practice room must reject 2nd human, got ${JSON.stringify(intruderMsg)}`
+  );
+  soloOwnerWs.close();
+  intruderWs.close();
+  console.log('✓ 9. Online Fair-Play Anti-RTA & Solo Practice isolation (AI Coach only for 1-player solo) verified');
 
   clientA.close();
   clientB.close();

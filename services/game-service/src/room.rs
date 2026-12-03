@@ -28,6 +28,8 @@ pub struct RoomSummary {
     pub bot_aggression: BotAggressionLevel,
     pub hand_number: u64,
     pub stakes_label: String,
+    pub is_solo_practice: bool,
+    pub ai_support_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -176,6 +178,8 @@ struct RoomActor {
     host_user_id: Option<String>,
     host_name: String,
     pin_hash: Option<String>,
+    is_solo_practice: bool,
+    ai_support_enabled: bool,
     auto_fill_bots: bool,
     auto_rebuy_bots: bool,
     auto_deal_next_hand: bool,
@@ -218,6 +222,7 @@ pub struct RoomConfigInit {
     pub host_user_id: Option<String>,
     pub host_name: String,
     pub pin: Option<String>,
+    pub is_solo_practice: bool,
     pub table_size: TableSize,
     pub auto_fill_bots: bool,
     pub drill_mode: DrillMode,
@@ -259,6 +264,8 @@ pub fn spawn_room_actor(
         host_user_id: cfg.host_user_id,
         host_name: cfg.host_name,
         pin_hash,
+        is_solo_practice: cfg.is_solo_practice,
+        ai_support_enabled: cfg.is_solo_practice,
         auto_fill_bots: cfg.auto_fill_bots,
         auto_rebuy_bots: true,
         auto_deal_next_hand: cfg.auto_deal_next_hand,
@@ -331,6 +338,8 @@ impl RoomActor {
             bot_aggression: self.bot_aggression,
             hand_number: self.engine.state.hand_number,
             stakes_label: "$5/$10 · 1 BI = $1,000 (20k)".into(),
+            is_solo_practice: self.is_solo_practice,
+            ai_support_enabled: self.ai_support_enabled,
         }
     }
 
@@ -362,6 +371,17 @@ impl RoomActor {
                 prefer_spectate,
                 tx,
             } => {
+                if self.is_solo_practice {
+                    if self.host_user_id.is_none() {
+                        self.host_user_id = Some(user_id.clone());
+                        self.host_name = display_name.clone();
+                    } else if self.host_user_id.as_deref() != Some(user_id.as_str()) {
+                        let _ = tx.send(ServerWsMessage::Error {
+                            message: "Bàn Luyện Tập Solo (có AI Coach) chỉ dành riêng cho 1 người, không thể vào chung.".into(),
+                        });
+                        return;
+                    }
+                }
                 if let Some(expected_hash) = &self.pin_hash {
                     let supplied = pin.unwrap_or_default();
                     let actual_hash = hash_pin(&supplied, &self.code);
@@ -605,18 +625,20 @@ impl RoomActor {
                 {
                     return;
                 }
-                // Grade decision against cached GTO advice before mutating state
-                let street_before = self.engine.state.street;
-                if let Some(advice) = self.last_advice_by_user.get(&user_id).cloned() {
-                    let grade = AICoach::grade_decision(street_before, action, &advice);
-                    self.hand_grades_by_user
-                        .entry(user_id.clone())
-                        .or_default()
-                        .push(grade.clone());
-                    for peer in self.peers.values().filter(|p| p.user_id == user_id) {
-                        let _ = peer.tx.send(ServerWsMessage::DecisionGraded {
-                            grade: grade.clone(),
-                        });
+                // Grade decision against cached GTO advice ONLY in Solo Practice (disabled in Online Fair-Play)
+                if self.ai_support_enabled {
+                    let street_before = self.engine.state.street;
+                    if let Some(advice) = self.last_advice_by_user.get(&user_id).cloned() {
+                        let grade = AICoach::grade_decision(street_before, action, &advice);
+                        self.hand_grades_by_user
+                            .entry(user_id.clone())
+                            .or_default()
+                            .push(grade.clone());
+                        for peer in self.peers.values().filter(|p| p.user_id == user_id) {
+                            let _ = peer.tx.send(ServerWsMessage::DecisionGraded {
+                                grade: grade.clone(),
+                            });
+                        }
                     }
                 }
                 self.execute_seat_action(seat, action, None).await;
@@ -682,6 +704,13 @@ impl RoomActor {
                 }
             }
             ClientWsMessage::UpdateSettings { settings } => {
+                if !self.is_solo_practice
+                    && self.seat_by_user.len() > 1
+                    && self.host_user_id.is_some()
+                    && self.host_user_id.as_deref() != Some(user_id.as_str())
+                {
+                    return;
+                }
                 let mut need_resize = None;
                 if let Some(ts) = settings.table_size {
                     if ts != self.engine.state.table_size {
@@ -718,6 +747,14 @@ impl RoomActor {
                 }
             }
             ClientWsMessage::LaunchScenario { scenario } => {
+                if !self.ai_support_enabled {
+                    if let Some(peer) = self.peers.get(&conn_id) {
+                        let _ = peer.tx.send(ServerWsMessage::Error {
+                            message: "Chế độ Online Fair-Play không cho phép chèn thế bài luyện tập.".into(),
+                        });
+                    }
+                    return;
+                }
                 if !scenario.is_valid_playable() {
                     if let Some(peer) = self.peers.get(&conn_id) {
                         let _ = peer.tx.send(ServerWsMessage::Error {
@@ -1239,32 +1276,34 @@ impl RoomActor {
             let projected_legal_actions =
                 viewer_seat.and_then(|s| self.engine.projected_legal_actions(s));
 
-            // Compute live 5-step GTO advice privately for seated human (active turn or waiting preview)
+            // Compute live 5-step GTO advice ONLY in Solo Practice (strictly disabled in Online Fair-Play)
             let mut live_advice = None;
             let mut is_preview_advice = false;
-            if let Some(seat) = viewer_seat {
-                if !self.engine.state.is_hand_finished {
-                    if let Some(ref leg) = legal_actions {
-                        if let Some(adv) = AICoach::analyze_spot(
-                            &self.engine.state,
-                            seat,
-                            leg,
-                            &self.engine.range_model,
-                            450,
-                        ) {
-                            self.last_advice_by_user.insert(user_id.clone(), adv.clone());
-                            live_advice = Some(adv);
-                        }
-                    } else if let Some(ref proj) = projected_legal_actions {
-                        if let Some(adv) = AICoach::analyze_spot(
-                            &self.engine.state,
-                            seat,
-                            proj,
-                            &self.engine.range_model,
-                            240,
-                        ) {
-                            live_advice = Some(adv);
-                            is_preview_advice = true;
+            if self.ai_support_enabled {
+                if let Some(seat) = viewer_seat {
+                    if !self.engine.state.is_hand_finished {
+                        if let Some(ref leg) = legal_actions {
+                            if let Some(adv) = AICoach::analyze_spot(
+                                &self.engine.state,
+                                seat,
+                                leg,
+                                &self.engine.range_model,
+                                450,
+                            ) {
+                                self.last_advice_by_user.insert(user_id.clone(), adv.clone());
+                                live_advice = Some(adv);
+                            }
+                        } else if let Some(ref proj) = projected_legal_actions {
+                            if let Some(adv) = AICoach::analyze_spot(
+                                &self.engine.state,
+                                seat,
+                                proj,
+                                &self.engine.range_model,
+                                240,
+                            ) {
+                                live_advice = Some(adv);
+                                is_preview_advice = true;
+                            }
                         }
                     }
                 }

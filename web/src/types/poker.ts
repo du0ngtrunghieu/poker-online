@@ -281,6 +281,8 @@ export interface RoomSummary {
   botAggression: BotAggressionLevel;
   handNumber: number;
   stakesLabel: string;
+  isSoloPractice: boolean;
+  aiSupportEnabled: boolean;
 }
 
 export interface TableChatEntry {

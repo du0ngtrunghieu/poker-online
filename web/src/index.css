@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+:root {
+  --casino-bg: #F1F4F8;
+  --casino-surface: #FFFFFF;
+  --casino-surface-elevated: #EBEFF5;
+  --casino-input-bg: #F6F8FB;
+  --casino-border: rgba(0, 0, 0, 0.11);
+  --casino-gold: #B5780A;
+  --casino-gold-soft: rgba(199, 138, 20, 0.16);
+  --casino-emerald: #0F8F57;
+  --casino-danger: #CC2E38;
+  --casino-warning: #C7750D;
+  --casino-info: #1C70DB;
+  --casino-text: #131A26;
+  --casino-text-secondary: #475469;
+  --casino-text-muted: #707D8F;
+}
+
+.dark {
+  --casino-bg: #0B1014;
+  --casino-surface: #141B22;
+  --casino-surface-elevated: #1C252E;
+  --casino-input-bg: rgba(0, 0, 0, 0.32);
+  --casino-border: rgba(255, 255, 255, 0.11);
+  --casino-gold: #D9B15F;
+  --casino-gold-soft: rgba(217, 177, 95, 0.22);
+  --casino-emerald: #2EC77D;
+  --casino-danger: #E64D52;
+  --casino-warning: #F2A838;
+  --casino-info: #429EF5;
+  --casino-text: #FFFFFF;
+  --casino-text-secondary: rgba(255, 255, 255, 0.72);
+  --casino-text-muted: rgba(255, 255, 255, 0.50);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--casino-bg);
+  color: var(--casino-text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+.font-mono-num {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rotating golden sweep border for active actor seat — 1:1 match with SwiftUI AngularGradient */
+@property --actor-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes actorSweep {
+  from {
+    --actor-angle: 0deg;
+  }
+  to {
+    --actor-angle: 360deg;
+  }
+}
+
+.actor-sweep-border {
+  position: relative;
+}
+
+.actor-sweep-border::before {
+  content: "";
+  position: absolute;
+  inset: -2.5px;
+  border-radius: 13px;
+  padding: 2.6px;
+  background: conic-gradient(
+    from var(--actor-angle),
+    rgb(245, 204, 92),
+    rgba(245, 204, 92, 0.22),
+    rgb(245, 204, 92)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: actorSweep 2.2s linear infinite;
+  pointer-events: none;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.26);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 177, 95, 0.45);
+}
+
+/* Smooth range input matching gold macOS slider */
+input[type="range"].gold-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+}
+input[type="range"].gold-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #f5f5f5;
+  border: 2px solid var(--casino-gold);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}

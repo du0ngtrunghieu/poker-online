@@ -1,0 +1,12 @@
+target/
+web/node_modules/
+web/dist/
+cloudflare/
+.git/
+.github/
+.env
+.env.*
+data/
+*.db
+*.db-wal
+*.db-shm

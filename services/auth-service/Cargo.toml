@@ -1,0 +1,20 @@
+[package]
+name = "auth-service"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+poker-core = { workspace = true }
+service-common = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+argon2 = { workspace = true }
+rand = { workspace = true }
+rusqlite = { workspace = true }
+parking_lot = { workspace = true }
+tracing = { workspace = true }
+tower-http = { workspace = true }

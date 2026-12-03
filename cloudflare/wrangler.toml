@@ -1,0 +1,11 @@
+name = "poker-trainer-edge"
+main = "worker.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+ORIGIN_URL = "https://poker.hieudev.xyz"
+
+# Optional R2 bucket for zero-egress static SPA bundle offload (Free tier: 10 GB + 10M Class B reads/month):
+# [[r2_buckets]]
+# binding = "ASSETS_BUCKET"
+# bucket_name = "poker-trainer-assets"

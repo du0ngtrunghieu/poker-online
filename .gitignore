@@ -1,0 +1,28 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Node / Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+cloudflare/node_modules/
+cloudflare/.wrangler/
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
